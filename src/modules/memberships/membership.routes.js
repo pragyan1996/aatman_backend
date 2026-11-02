@@ -1,0 +1,18 @@
+import { Router } from "express";
+import { validate, params } from "../common.js";
+import { authenticate, admin } from "../auth/auth.service.js";
+import * as v from "./membership.validation.js";
+import * as c from "./membership.controller.js";
+const r = Router();
+r.use(authenticate);
+r.get("/plans", c.plans);
+r.post("/plans", admin, validate(v.plan), c.createPlan);
+r.patch("/plans/:id", admin, params, validate(v.planUpdate), c.updatePlan);
+r.get("/summary", c.summary);
+r.get("/lookup", validate(v.lookup, "query"), c.list);
+r.get("/", validate(v.query, "query"), c.list);
+r.post("/", validate(v.create), c.create);
+r.get("/:id/events", params, c.events);
+r.get("/:id", params, c.detail);
+r.patch("/:id", admin, params, validate(v.update), c.update);
+export default r;

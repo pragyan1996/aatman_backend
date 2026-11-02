@@ -1,13 +1,19 @@
 import { pool, one, required } from "../common.js";
 // Table and column identifiers are supplied only by the module's fixed schema maps.
 export const get = (table, id, db = pool) =>
-  one(db, `SELECT * FROM facility.${table} WHERE id=$1`, [id]).then(required);
+  one(
+    db,
+    `SELECT * FROM facility.${table === "resources" ? "resource_details" : table} WHERE id=$1`,
+    [id],
+  ).then(required);
 export async function create(table, data, db = pool) {
   const keys = Object.keys(data);
   return one(
     db,
     `INSERT INTO facility.${table}(${keys.join(",")}) VALUES(${keys.map((_, i) => "$" + (i + 1)).join(",")}) RETURNING *`,
-    Object.values(data),
+    Object.entries(data).map(([key, value]) =>
+      key === "bands" ? JSON.stringify(value) : value,
+    ),
   );
 }
 export async function update(table, id, data, db = pool) {
@@ -16,7 +22,12 @@ export async function update(table, id, data, db = pool) {
     await one(
       db,
       `UPDATE facility.${table} SET ${keys.map((k, i) => k + "=$" + (i + 2)).join(",")},updated_at=now() WHERE id=$1 RETURNING *`,
-      [id, ...Object.values(data)],
+      [
+        id,
+        ...Object.entries(data).map(([key, value]) =>
+          key === "bands" ? JSON.stringify(value) : value,
+        ),
+      ],
     ),
   );
 }
@@ -46,7 +57,7 @@ export async function list(table, q) {
     values,
   );
   const rows = await pool.query(
-    `SELECT * FROM facility.${table} ${filter} ORDER BY id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+    `SELECT * FROM facility.${table === "resources" ? "resource_details" : table} ${filter} ORDER BY id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
     [...values, q.limit, (q.page - 1) * q.limit],
   );
   return {
@@ -81,8 +92,8 @@ export const overlap = (db, id, data) =>
 export const quickCustomer = (db, customer) =>
   one(
     db,
-    `INSERT INTO facility.customers(full_name,phone,email) VALUES($1,$2,$3) ON CONFLICT(phone) DO UPDATE SET phone=EXCLUDED.phone RETURNING *`,
-    [customer.name, customer.phone, customer.email],
+    `INSERT INTO facility.customers(full_name,phone,email,gender) VALUES($1,$2,$3,$4) ON CONFLICT(phone) DO UPDATE SET phone=EXCLUDED.phone,gender=COALESCE(customers.gender,EXCLUDED.gender) RETURNING *`,
+    [customer.name, customer.phone, customer.email, customer.gender],
   );
 export const hours = async (id) =>
   (
@@ -98,3 +109,8 @@ export const blocks = async (id) =>
       [id],
     )
   ).rows;
+
+export const unverifyPhone = (db, id) =>
+  db.query("UPDATE facility.customers SET phone_verified=false WHERE id=$1", [
+    id,
+  ]);

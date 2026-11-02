@@ -2,7 +2,7 @@ import { pool } from "../common.js";
 export async function snapshot(q, start, end, weekday) {
   return Promise.all([
     pool.query(
-      "SELECT r.* FROM facility.resources r JOIN facility.sports s ON s.id=r.sport_id WHERE r.is_active AND s.is_active AND ($1::bigint IS NULL OR r.sport_id=$1) AND ($2::bigint IS NULL OR r.id=$2)",
+      "SELECT r.* FROM facility.resource_details r WHERE r.is_active AND r.sport_active AND ($1::bigint IS NULL OR r.sport_id=$1) AND ($2::bigint IS NULL OR r.id=$2)",
       [q.sport_id, q.resource_id],
     ),
     pool.query(
@@ -10,8 +10,16 @@ export async function snapshot(q, start, end, weekday) {
       [weekday],
     ),
     pool.query(
-      "SELECT * FROM facility.resource_unavailability WHERE start_at<$2 AND end_at>$1",
-      [start, end],
+      `SELECT resource_id,start_at,end_at FROM facility.resource_unavailability WHERE start_at<$2 AND end_at>$1
+      UNION ALL SELECT resource_id,($3::date+start_time) AT TIME ZONE $4,($3::date+end_time) AT TIME ZONE $4 FROM facility.timetable WHERE is_active AND day_of_week=$5
+      UNION ALL SELECT id,$1::timestamptz,$2::timestamptz FROM facility.resources WHERE EXISTS(SELECT 1 FROM facility.closed_days WHERE date=$3::date) OR EXISTS(SELECT 1 FROM facility.day_closings WHERE date=$3::date AND status='CLOSED')`,
+      [
+        start,
+        end,
+        q.date,
+        process.env.FACILITY_TIMEZONE || "Asia/Kolkata",
+        weekday,
+      ],
     ),
     pool.query(
       "SELECT resource_id,start_at,end_at,participants FROM facility.bookings WHERE start_at<$2 AND end_at>$1 AND (status='CONFIRMED' OR (status='HELD' AND hold_expires_at>now()))",

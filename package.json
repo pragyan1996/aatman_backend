@@ -14,7 +14,8 @@
     "db:seed": "node scripts/seed.js",
     "test:unit": "node --test test/*.test.js",
     "test:integration": "vitest run tests/backend.test.js",
-    "format:check": "prettier --check \"src/modules/**/*.js\" tests/backend.test.js"
+    "format:check": "prettier --check \"src/modules/**/*.js\" tests/backend.test.js",
+    "db:seed:sports": "node scripts/seed-sports.js"
   },
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
@@ -30,6 +31,7 @@
     "joi": "^18.3.0",
     "jsonwebtoken": "^9.0.3",
     "luxon": "^3.7.2",
+    "pdfkit": "^0.20.2",
     "pg": "^8.23.1",
     "pino": "^10.4.0"
   },

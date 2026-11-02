@@ -1,0 +1,1 @@
+CREATE TABLE facility.phone_verification_challenges(customer_id BIGINT PRIMARY KEY REFERENCES facility.customers,phone TEXT NOT NULL,expires_at TIMESTAMPTZ NOT NULL,sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),attempts INTEGER NOT NULL DEFAULT 0,consumed BOOLEAN NOT NULL DEFAULT false);

@@ -99,6 +99,56 @@
       "key": "webhook_signature",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "membership_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "plan_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "closing_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "closed_day_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "image_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "image_base64",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "phone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "document_token",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -791,6 +841,777 @@
               }
             },
             "description": "Calculate HMAC-SHA256 of the exact raw body using MOCK_WEBHOOK_SECRET. Supply the hex signature as webhook_signature. Never enable mock in production."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin integration additions (non-payment)",
+      "item": [
+        {
+          "name": "Sports with stable codes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/sports"
+          },
+          "response": []
+        },
+        {
+          "name": "Configure sport durations",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/sports/{{sport_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durations\": [\n    60,\n    90,\n    120\n  ],\n  \"max_people\": 14\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Configure resource price bands",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/resources/{{resource_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bands\": [\n    {\n      \"start\": \"09:00\",\n      \"end\": \"10:00\",\n      \"days\": [\n        0,\n        1,\n        2,\n        3,\n        4,\n        5,\n        6\n      ],\n      \"price\": 600,\n      \"kind\": \"happy_hour\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sort bookings by customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/bookings?sort=customer_name&sort_order=asc"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancellation with reason code",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/cancel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Rain affected play\",\n  \"reason_code\": \"weather\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Memberships",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships?page=1&limit=25"
+          },
+          "response": []
+        },
+        {
+          "name": "Membership summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/summary"
+          },
+          "response": []
+        },
+        {
+          "name": "Lookup membership by phone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/lookup?phone=9876543210"
+          },
+          "response": []
+        },
+        {
+          "name": "Membership detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Create membership",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/memberships",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": 1,\n  \"plan_id\": 1,\n  \"start_date\": \"{{date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Correct membership",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Corrected at desk\",\n  \"reason\": \"Customer requested correction\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Membership history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}/events"
+          },
+          "response": []
+        },
+        {
+          "name": "Membership plans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/plans"
+          },
+          "response": []
+        },
+        {
+          "name": "Create membership plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/memberships/plans",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Monthly Gym\",\n  \"duration_days\": 30,\n  \"price\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update plan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/memberships/plans/{{plan_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 2200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Membership PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}/pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "Send membership PDF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}/send-pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "Membership reminder",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/{{membership_id}}/reminders"
+          },
+          "response": []
+        },
+        {
+          "name": "Bulk reminders",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/memberships/reminders/bulk"
+          },
+          "response": []
+        },
+        {
+          "name": "Day close preview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/day-close?date={{date}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Close day",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/day-close",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{date}}\",\n  \"notes\": \"Desk reconciled\",\n  \"no_show_booking_ids\": [],\n  \"cash_counted\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reopen day",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/day-close/reopen",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{date}}\",\n  \"reason\": \"Manager review\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Past closings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/day-close/history"
+          },
+          "response": []
+        },
+        {
+          "name": "Closing audit events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/day-close/{{closing_id}}/events"
+          },
+          "response": []
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/dashboard?date={{date}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Revenue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/revenue?date={{date}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Revenue CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/revenue?date={{date}}&format=csv"
+          },
+          "response": []
+        },
+        {
+          "name": "Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/settings"
+          },
+          "response": []
+        },
+        {
+          "name": "Save settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/settings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancellation_policy\": {\n    \"refund_percent\": 50,\n    \"cutoff_hours\": 24\n  },\n  \"desk_phone\": \"9876543210\",\n  \"reminders\": {\n    \"enabled\": true,\n    \"days_before\": 3\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Closed days",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/settings/closed-days"
+          },
+          "response": []
+        },
+        {
+          "name": "Add closed day",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/settings/closed-days",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{date}}\",\n  \"reason\": \"Facility holiday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove closed day",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/v1/settings/closed-days/{{closed_day_id}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Weekly timetable",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/desk-sports/timetable"
+          },
+          "response": []
+        },
+        {
+          "name": "Save timetable",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/desk-sports/timetable",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entries\": [\n    {\n      \"resource_id\": 1,\n      \"title\": \"Coaching\",\n      \"day_of_week\": 1,\n      \"start_time\": \"08:00\",\n      \"end_time\": \"09:00\",\n      \"capacity\": 4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Day classes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/desk-sports/classes?date={{date}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Gallery",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/gallery"
+          },
+          "response": []
+        },
+        {
+          "name": "Upload gallery image",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/gallery",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Centre\",\n  \"content_type\": \"image/png\",\n  \"data_base64\": \"{{image_base64}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gallery image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/gallery/{{image_id}}/image"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete gallery image",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/v1/gallery/{{image_id}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Change my password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"new_password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out everywhere",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/auth/logout-all"
+          },
+          "response": []
+        },
+        {
+          "name": "Set staff password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/users/{{user_id}}/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke staff sessions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/auth/users/{{user_id}}/logout-all"
+          },
+          "response": []
+        },
+        {
+          "name": "Set staff reset phone",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/users/{{user_id}}/phone",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Save staff permissions",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/users/{{user_id}}/permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": {\n    \"memberships\": true,\n    \"revenue\": false\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Request phone verification",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/customers/{{customer_id}}/phone-verification/request"
+          },
+          "response": []
+        },
+        {
+          "name": "Verify customer phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/customers/{{customer_id}}/phone-verification/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{otp_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Booking receipt PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/receipt.pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "Booking SMS",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/sms"
+          },
+          "response": []
+        },
+        {
+          "name": "Receipt SMS",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/receipt/sms"
+          },
+          "response": []
+        },
+        {
+          "name": "Request staff password reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/password-reset/request",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify staff password reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/password-reset/verify",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"code\": \"{{otp_code}}\",\n  \"new_password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Signed public PDF link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/documents/booking/{{booking_id}}?token={{document_token}}",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         }

@@ -630,4 +630,624 @@ describe.skipIf(!url)("isolated PostgreSQL API", () => {
         .status,
     ).toBe(400);
   });
+  it("seeds Turf and Pickleball idempotently with daily bookable hours", async () => {
+    const { seedAdditionalSports } = await import("../scripts/seed-sports.js");
+    await seedAdditionalSports();
+    await seedAdditionalSports();
+    const sports = (await auth(request(app).get("/api/v1/sports"))).body.data
+      .items;
+    expect(sports.find((s) => s.name === "Turf").code).toBe("turf");
+    expect(sports.find((s) => s.name === "Pickleball").code).toBe("pickleball");
+    const list = (await auth(request(app).get("/api/v1/resources"))).body.data
+      .items;
+    for (const name of ["Turf A", "Pickleball Court 1", "Pickleball Court 2"]) {
+      const r = list.filter((r) => r.name === name);
+      expect(r).toHaveLength(1);
+      const slots = await auth(
+        request(app)
+          .get("/api/v1/availability")
+          .query({ date, resource_id: r[0].id }),
+      );
+      expect(slots.status).toBe(200);
+      expect(slots.body.data.resources[0].slots.some((s) => s.available)).toBe(
+        true,
+      );
+    }
+  });
+  it("adds gender, real verification state, audit actors, cancellation codes, customer sorting and collection amounts", async () => {
+    const court = resources[2],
+      input = payload(court, 14, {
+        customer: {
+          name: "Gender Example",
+          phone: "9876500011",
+          gender: "FEMALE",
+        },
+      });
+    const response = await auth(request(app).post("/api/v1/bookings")).send(
+      input,
+    );
+    expect(response.status).toBe(201);
+    const b = response.body.data;
+    expect(b.customer.gender).toBe("FEMALE");
+    expect(b.phone_verified).toBe(false);
+    expect(b.payment_method).toBeNull();
+    const events = await auth(
+      request(app).get("/api/v1/bookings/" + b.id + "/events"),
+    );
+    expect(events.body.data[0]).toMatchObject({
+      performed_by_name: "Facility Admin",
+      performed_by_role: "ADMIN",
+    });
+    expect(
+      (await auth(request(app).get("/api/v1/bookings?sort=customer_name")))
+        .status,
+    ).toBe(200);
+    const counts = await auth(
+      request(app).get("/api/v1/bookings/summary").query({ date }),
+    );
+    expect(Number(counts.body.data.collect_at_desk_amount)).toBeGreaterThan(0);
+    const cancelled = await auth(
+      request(app).patch("/api/v1/bookings/" + b.id + "/cancel"),
+    ).send({ reason: "Rain affected play", reason_code: "weather" });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data.reason_code).toBe("weather");
+    expect(
+      (
+        await auth(request(app).post("/api/v1/customers")).send({
+          full_name: "Spoof",
+          phone: "9876500012",
+          phone_verified: true,
+        })
+      ).status,
+    ).toBe(400);
+  });
+  it("returns factual payment methods and refunded states without new payment integration", async () => {
+    const list = await auth(
+      request(app).get("/api/v1/bookings?payment_status=REFUNDED"),
+    );
+    expect(list.status).toBe(200);
+    expect(list.body.data.items.length).toBeGreaterThan(0);
+    expect(list.body.data.items[0].payment_method).toBe("ONLINE");
+  });
+  it("prices a reservation crossing band boundaries and rejects unsupported durations/capacity", async () => {
+    const r = (
+      await auth(request(app).get("/api/v1/resources?search=Turf%20A"))
+    ).body.data.items[0];
+    const band = {
+      start: "09:00",
+      end: "10:00",
+      days: [0, 1, 2, 3, 4, 5, 6],
+      price: 600,
+      kind: "happy_hour",
+    };
+    expect(
+      (
+        await auth(request(app).patch("/api/v1/resources/" + r.id)).send({
+          bands: [band],
+        })
+      ).status,
+    ).toBe(200);
+    const b = await book(r, 9, { end_at: stamp(11) });
+    expect(b.status).toBe(201);
+    expect(b.body.data.total_amount).toBe("1800.00");
+    const a = await auth(
+      request(app)
+        .get("/api/v1/availability")
+        .query({ date, resource_id: r.id, duration_minutes: 120 }),
+    );
+    expect(a.body.data.resources[0]).toMatchObject({
+      durations: [60, 90, 120],
+      max_people: 14,
+      bands: [band],
+    });
+    expect(
+      a.body.data.resources[0].slots.find((s) => s.start_at === stamp(9)).price,
+    ).toBe("1800.00");
+    expect((await book(r, 12, { end_at: stamp(12, 30) })).status).toBe(422);
+    expect((await book(r, 12, { participants: 15 })).status).toBe(409);
+    expect(
+      (
+        await auth(request(app).patch("/api/v1/resources/" + r.id)).send({
+          bands: [band, { ...band, start: "09:30" }],
+        })
+      ).status,
+    ).toBe(422);
+  });
+  it("supports settings and centre-wide closed days consistently in booking and availability", async () => {
+    expect(
+      (
+        await auth(request(app).put("/api/v1/settings")).send({
+          cancellation_policy: { refund_percent: 50, cutoff_hours: 24 },
+          desk_phone: "9876500013",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await auth(request(app).get("/api/v1/settings"))).body.data.desk_phone,
+    ).toBe("+919876500013");
+    const closedDate = DateTime.fromISO(date).plus({ days: 2 }).toISODate();
+    const added = await auth(
+      request(app).post("/api/v1/settings/closed-days"),
+    ).send({ date: closedDate, reason: "Festival" });
+    expect(added.status).toBe(201);
+    expect(
+      (
+        await book(resources[2], 9, {
+          start_at: stamp(9, 0, closedDate),
+          end_at: stamp(10, 0, closedDate),
+        })
+      ).status,
+    ).toBe(409);
+    const a = await auth(
+      request(app)
+        .get("/api/v1/availability")
+        .query({ date: closedDate, resource_id: resources[2].id }),
+    );
+    expect(a.body.data.resources[0].slots.every((s) => !s.available)).toBe(
+      true,
+    );
+    expect(
+      (
+        await auth(
+          request(app).delete(
+            "/api/v1/settings/closed-days/" + added.body.data.id,
+          ),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await auth(request(app).post("/api/v1/settings/closed-days")).send({
+          date,
+          reason: "Conflicts",
+        })
+      ).status,
+    ).toBe(409);
+  });
+  it("creates plans and idempotent memberships, lookup, corrections and PDF downloads", async () => {
+    const plan = await auth(
+      request(app).post("/api/v1/memberships/plans"),
+    ).send({ name: "Monthly Gym", duration_days: 30, price: 2000 });
+    expect(plan.status).toBe(201);
+    const customer = await auth(request(app).post("/api/v1/customers")).send({
+      full_name: "Member Example",
+      phone: "9876500014",
+    });
+    expect(customer.status).toBe(201);
+    const input = {
+        plan_id: Number(plan.body.data.id),
+        customer_id: Number(customer.body.data.id),
+        start_date: date,
+      },
+      key = randomUUID();
+    const a = await auth(request(app).post("/api/v1/memberships"))
+      .set("Idempotency-Key", key)
+      .send(input);
+    expect(a.status).toBe(201);
+    const b = await auth(request(app).post("/api/v1/memberships"))
+      .set("Idempotency-Key", key)
+      .send(input);
+    expect(b.body.data.id).toBe(a.body.data.id);
+    expect(
+      (await auth(request(app).post("/api/v1/memberships")).send(input)).status,
+    ).toBe(409);
+    expect(
+      (
+        await auth(
+          request(app).get("/api/v1/memberships/lookup?phone=9876500014"),
+        )
+      ).body.data.items,
+    ).toHaveLength(1);
+    expect(
+      (await auth(request(app).get("/api/v1/memberships/summary"))).body.data
+        .total,
+    ).toBeGreaterThan(0);
+    expect(
+      (
+        await auth(
+          request(app).patch("/api/v1/memberships/" + a.body.data.id),
+        ).send({ notes: "Corrected at desk", reason: "Customer request" })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await auth(
+          request(app).get("/api/v1/memberships/" + a.body.data.id + "/events"),
+        )
+      ).body.data,
+    ).toHaveLength(2);
+    const pdf = await auth(
+      request(app).get("/api/v1/memberships/" + a.body.data.id + "/pdf"),
+    );
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers["content-type"]).toContain("application/pdf");
+    expect(pdf.body.subarray(0, 4).toString()).toBe("%PDF");
+  });
+  it("saves a timetable, expands day classes and reserves class slots against private bookings", async () => {
+    const r = (
+      await auth(
+        request(app).get("/api/v1/resources?search=Pickleball%20Court%202"),
+      )
+    ).body.data.items[0];
+    const entries = [
+      {
+        resource_id: Number(r.id),
+        title: "Pickleball Coaching",
+        day_of_week: DateTime.fromISO(date).weekday % 7,
+        start_time: "08:00",
+        end_time: "09:00",
+        capacity: 4,
+      },
+    ];
+    expect(
+      (
+        await auth(request(app).put("/api/v1/desk-sports/timetable")).send({
+          entries,
+        })
+      ).status,
+    ).toBe(200);
+    const classes = await auth(
+      request(app).get("/api/v1/desk-sports/classes").query({ date }),
+    );
+    expect(classes.body.data.classes).toHaveLength(1);
+    expect((await book(r, 8)).status).toBe(409);
+    const a = await auth(
+      request(app)
+        .get("/api/v1/availability")
+        .query({ date, resource_id: r.id }),
+    );
+    expect(
+      a.body.data.resources[0].slots.find((s) => s.start_at === stamp(8))
+        .available,
+    ).toBe(false);
+    expect((await book(r, 9)).status).toBe(201);
+  });
+  it("closes a past day with no-show audit history and supports an audited reopen", async () => {
+    const b = await book(resources[2], 17);
+    expect(b.status).toBe(201);
+    const past = DateTime.now()
+      .setZone("Asia/Kolkata")
+      .minus({ days: 3 })
+      .toISODate();
+    await pool.query(
+      "UPDATE facility.bookings SET start_at=$2,end_at=$3 WHERE id=$1",
+      [b.body.data.id, stamp(9, 0, past), stamp(10, 0, past)],
+    );
+    const close = await auth(request(app).post("/api/v1/day-close")).send({
+      date: past,
+      no_show_booking_ids: [Number(b.body.data.id)],
+      notes: "Reconciled",
+    });
+    expect(close.status).toBe(201);
+    expect(close.body.data.snapshot.no_show).toBe(1);
+    expect(
+      (await auth(request(app).get("/api/v1/bookings/" + b.body.data.id))).body
+        .data.status,
+    ).toBe("NO_SHOW");
+    expect(
+      (await auth(request(app).post("/api/v1/day-close")).send({ date: past }))
+        .status,
+    ).toBe(409);
+    expect(
+      (
+        await auth(
+          request(app).post("/api/v1/day-close/reopen").query({ date: past }),
+        ).send({ reason: "Manager review" })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await auth(
+          request(app).get(
+            "/api/v1/day-close/" + close.body.data.id + "/events",
+          ),
+        )
+      ).body.data,
+    ).toHaveLength(2);
+    expect(
+      (await auth(request(app).get("/api/v1/day-close/history"))).body.data
+        .length,
+    ).toBeGreaterThan(0);
+  });
+  it("returns a dashboard and revenue CSV using net financial records", async () => {
+    expect(
+      (await auth(request(app).get("/api/v1/dashboard").query({ date })))
+        .status,
+    ).toBe(200);
+    const revenue = await auth(request(app).get("/api/v1/revenue"));
+    expect(revenue.status).toBe(200);
+    expect(revenue.body.data.net_amount).toBeDefined();
+    const csv = await auth(request(app).get("/api/v1/revenue?format=csv"));
+    expect(csv.status).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.text).toContain("refunded_amount");
+  });
+  it("uploads, downloads and deletes a validated gallery image", async () => {
+    const data_base64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRz8AAAAASUVORK5CYII=";
+    const image = await auth(request(app).post("/api/v1/gallery")).send({
+      title: "Test image",
+      content_type: "image/png",
+      data_base64,
+    });
+    expect(image.status).toBe(201);
+    expect(
+      (
+        await auth(
+          request(app).get("/api/v1/gallery/" + image.body.data.id + "/image"),
+        )
+      ).body.equals(Buffer.from(data_base64, "base64")),
+    ).toBe(true);
+    expect(
+      (await auth(request(app).delete("/api/v1/gallery/" + image.body.data.id)))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await auth(request(app).post("/api/v1/gallery")).send({
+          title: "Fake",
+          content_type: "image/png",
+          data_base64: Buffer.from("not an image").toString("base64"),
+        })
+      ).status,
+    ).toBe(400);
+  });
+  it("restricts tabs, changes staff passwords and revokes every prior JWT", async () => {
+    const user = (
+      await auth(request(app).get("/api/v1/auth/users"))
+    ).body.data.find((u) => u.role === "STAFF");
+    expect(
+      (
+        await auth(
+          request(app).put("/api/v1/auth/users/" + user.id + "/permissions"),
+        ).send({ permissions: { memberships: false } })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await auth(request(app).get("/api/v1/memberships"), staff)).status,
+    ).toBe(403);
+    expect(
+      (
+        await auth(
+          request(app).post("/api/v1/auth/change-password"),
+          staff,
+        ).send({
+          current_password: "staff-password-12345",
+          new_password: "changed-staff-password-12345",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await auth(request(app).get("/api/v1/auth/me"), staff)).status,
+    ).toBe(401);
+    const login = await request(app).post("/api/v1/auth/login").send({
+      email: "staff@example.com",
+      password: "changed-staff-password-12345",
+    });
+    expect(login.status).toBe(200);
+    staff = login.body.data.token;
+    expect(
+      (await auth(request(app).post("/api/v1/auth/logout-all"), staff)).status,
+    ).toBe(200);
+    expect(
+      (await auth(request(app).get("/api/v1/auth/me"), staff)).status,
+    ).toBe(401);
+  });
+  it("verifies customer phone only after provider OTP and sends signed document links using a stubbed provider", async () => {
+    const { default: otp } = await import("../src/services/otp.service.js");
+    const { default: sms } =
+      await import("../src/modules/notifications/sms.provider.js");
+    const oldSend = otp.sendOtp,
+      oldVerify = otp.verifyOtp,
+      oldSms = sms.send,
+      oldBase = process.env.PUBLIC_API_URL;
+    const customer = await auth(request(app).post("/api/v1/customers")).send({
+      full_name: "Verified Customer",
+      phone: "9876500015",
+    });
+    const id = customer.body.data.id;
+    let variables;
+    otp.sendOtp = async () => {};
+    otp.verifyOtp = async (p, code) => code === "123456";
+    sms.send = async (p, v) => {
+      variables = v;
+      return { accepted: true };
+    };
+    process.env.PUBLIC_API_URL = "https://facility.example.com";
+    try {
+      expect(
+        (
+          await auth(
+            request(app).post(
+              "/api/v1/customers/" + id + "/phone-verification/request",
+            ),
+          )
+        ).status,
+      ).toBe(202);
+      expect(
+        (
+          await auth(
+            request(app).post(
+              "/api/v1/customers/" + id + "/phone-verification/verify",
+            ),
+          ).send({ code: "000000" })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await auth(
+            request(app).post(
+              "/api/v1/customers/" + id + "/phone-verification/verify",
+            ),
+          ).send({ code: "123456" })
+        ).body.data.phone_verified,
+      ).toBe(true);
+      expect(
+        (await auth(request(app).get("/api/v1/customers/" + id))).body.data
+          .phone_verified,
+      ).toBe(true);
+      const b = (await book(resources[1], 21)).body.data;
+      expect(
+        (
+          await auth(
+            request(app).post("/api/v1/bookings/" + b.id + "/receipt/sms"),
+          )
+        ).status,
+      ).toBe(202);
+      const link = new URL(variables.document_url);
+      const pdf = await request(app).get(link.pathname + link.search);
+      expect(pdf.status).toBe(200);
+      expect(pdf.headers["content-type"]).toContain("application/pdf");
+      expect(
+        (await request(app).get(link.pathname + "?token=bad")).status,
+      ).toBe(401);
+      expect(
+        (
+          await auth(request(app).patch("/api/v1/customers/" + id)).send({
+            phone: "9876500016",
+          })
+        ).body.data.phone_verified,
+      ).toBe(false);
+    } finally {
+      otp.sendOtp = oldSend;
+      otp.verifyOtp = oldVerify;
+      sms.send = oldSms;
+      if (oldBase === undefined) delete process.env.PUBLIC_API_URL;
+      else process.env.PUBLIC_API_URL = oldBase;
+    }
+  });
+  it("resets staff passwords only with a valid provider OTP and revokes sessions", async () => {
+    const { default: otp } = await import("../src/services/otp.service.js");
+    const oldSend = otp.sendOtp,
+      oldVerify = otp.verifyOtp,
+      oldKey = process.env.MSG91_AUTH_KEY,
+      oldTemplate = process.env.MSG91_TEMPLATE_ID;
+    otp.sendOtp = async () => {};
+    otp.verifyOtp = async (p, code) => code === "654321";
+    process.env.MSG91_AUTH_KEY = "test-key";
+    process.env.MSG91_TEMPLATE_ID = "test-template";
+    try {
+      const user = (
+        await auth(request(app).get("/api/v1/auth/users"))
+      ).body.data.find((u) => u.role === "STAFF");
+      expect(
+        (
+          await auth(
+            request(app).patch("/api/v1/auth/users/" + user.id + "/phone"),
+          ).send({ phone: "9876500017" })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await request(app)
+            .post("/api/v1/auth/password-reset/request")
+            .send({ email: user.email })
+        ).status,
+      ).toBe(202);
+      expect(
+        (
+          await request(app).post("/api/v1/auth/password-reset/verify").send({
+            email: user.email,
+            code: "000000",
+            new_password: "reset-staff-password-12345",
+          })
+        ).status,
+      ).toBe(400);
+      const challenge = await pool.query(
+        "SELECT attempts FROM facility.password_reset_challenges WHERE email=$1",
+        [user.email],
+      );
+      expect(challenge.rows[0].attempts).toBe(1);
+      expect(
+        (
+          await request(app).post("/api/v1/auth/password-reset/verify").send({
+            email: user.email,
+            code: "654321",
+            new_password: "reset-staff-password-12345",
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await request(app).post("/api/v1/auth/password-reset/verify").send({
+            email: user.email,
+            code: "654321",
+            new_password: "reset-staff-password-12345",
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await request(app)
+            .post("/api/v1/auth/login")
+            .send({ email: user.email, password: "reset-staff-password-12345" })
+        ).status,
+      ).toBe(200);
+    } finally {
+      otp.sendOtp = oldSend;
+      otp.verifyOtp = oldVerify;
+      for (const [key, value] of [
+        ["MSG91_AUTH_KEY", oldKey],
+        ["MSG91_TEMPLATE_ID", oldTemplate],
+      ])
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+    }
+  });
+  it("fails explicitly when SMS delivery is unconfigured and provides auditable reminder batches", async () => {
+    const { default: sms } =
+      await import("../src/modules/notifications/sms.provider.js");
+    const oldSms = sms.send,
+      oldKey = process.env.MSG91_AUTH_KEY,
+      oldTemplate = process.env.MSG91_FLOW_TEMPLATE_ID;
+    delete process.env.MSG91_AUTH_KEY;
+    delete process.env.MSG91_FLOW_TEMPLATE_ID;
+    try {
+      const b = (await auth(request(app).get("/api/v1/bookings?limit=1"))).body
+        .data.items[0];
+      expect(
+        (await auth(request(app).post("/api/v1/bookings/" + b.id + "/sms")))
+          .status,
+      ).toBe(503);
+      const member = (await auth(request(app).get("/api/v1/memberships"))).body
+        .data.items[0];
+      const td = DateTime.now().setZone("Asia/Kolkata").toISODate();
+      await pool.query(
+        "UPDATE facility.memberships SET start_date=$2,end_date=$2 WHERE id=$1",
+        [member.id, td],
+      );
+      expect(
+        (
+          await auth(request(app).put("/api/v1/settings")).send({
+            reminders: { enabled: true, days_before: 3 },
+          })
+        ).status,
+      ).toBe(200);
+      sms.send = async () => ({ accepted: true });
+      expect(
+        (
+          await auth(
+            request(app).post(
+              "/api/v1/memberships/" + member.id + "/reminders",
+            ),
+          )
+        ).status,
+      ).toBe(202);
+      const batch = await auth(
+        request(app).post("/api/v1/memberships/reminders/bulk"),
+      );
+      expect(batch.status).toBe(200);
+      expect(
+        batch.body.data.results.some((r) => r.id === member.id && r.accepted),
+      ).toBe(true);
+    } finally {
+      sms.send = oldSms;
+      for (const [key, value] of [
+        ["MSG91_AUTH_KEY", oldKey],
+        ["MSG91_FLOW_TEMPLATE_ID", oldTemplate],
+      ])
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+    }
+  });
 });

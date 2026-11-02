@@ -118,3 +118,7 @@ curl -X POST "$BASE/api/v1/payments/online" -H "Authorization: Bearer $TOKEN" \
 ```
 
 GET /health checks PostgreSQL connectivity and returns `{status:"ok"}` in the standard envelope. Each request returns X-Request-ID for tracing.
+
+## Admin integration extension
+
+See [admin-integration.md](admin-integration.md) for the added fields, Turf/Pickleball data, membership management, day close, dashboard/revenue CSV, settings/closures, weekly classes, gallery, staff controls, phone verification, PDF documents and provider-backed SMS APIs. The extension also defines REFUNDED/PARTIALLY_REFUNDED response categories, NO_SHOW, sport codes, duration/people limits and backend price bands. Existing partial-refund execution and new membership payment integration remain deferred.

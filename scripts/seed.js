@@ -5,6 +5,7 @@ import { pool, transaction, one } from "../src/modules/common.js";
 import { env } from "../src/config/env.js";
 import { create } from "../src/modules/bookings/booking.service.js";
 import { desk } from "../src/modules/payments/payment.service.js";
+import { seedAdditionalSports } from "./seed-sports.js";
 export async function seed() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase(),
     password = process.env.ADMIN_PASSWORD;
@@ -73,6 +74,7 @@ export async function seed() {
     }
     return admin;
   });
+  await seedAdditionalSports();
   if (process.env.SEED_DEMO === "true") {
     const { rows: resources } = await pool.query(
       "SELECT id FROM facility.resources WHERE name LIKE 'Badminton Court %' ORDER BY id",

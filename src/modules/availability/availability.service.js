@@ -1,3 +1,4 @@
+import { bookingPrice } from "../../utils/booking-price.js";
 import { DateTime } from "luxon";
 import * as repo from "./availability.repository.js";
 import { env } from "../../config/env.js";
@@ -46,18 +47,32 @@ export async function availability(q) {
                 : r.capacity
               : r.capacity - occupancy;
           slots.push({
+            price: bookingPrice(
+              r,
+              cursor,
+              cursor.plus({ minutes: q.duration_minutes }),
+              q.participants,
+            ),
             start_at: a,
             end_at: b,
             remaining_capacity: maintenance ? 0 : remaining,
             available:
+              (!r.durations.length ||
+                r.durations.includes(q.duration_minutes)) &&
               !maintenance &&
-              remaining >= q.participants &&
+              Math.min(remaining, r.max_people) >= q.participants &&
               cursor.toMillis() > Date.now(),
           });
           cursor = cursor.plus({ minutes: env.slotMinutes });
         }
       }
-      return { resource: r, slots };
+      return {
+        resource: r,
+        durations: r.durations,
+        max_people: r.max_people,
+        bands: r.bands,
+        slots,
+      };
     }),
   };
 }

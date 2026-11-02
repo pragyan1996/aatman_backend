@@ -1,6 +1,8 @@
 import { randomBytes, createHash } from "node:crypto";
 import Decimal from "decimal.js";
+import { bookingPrice } from "../../utils/booking-price.js";
 import { env } from "../../config/env.js";
+import { local } from "../../utils/date-time.js";
 import { interval } from "../../utils/date-time.js";
 import { transaction, fail } from "../common.js";
 import { quickCustomer } from "../facility/facility.service.js";
@@ -31,9 +33,30 @@ export function maxOccupancy(rows, start, end) {
 }
 export async function check(db, r, data, exclude, { future = true } = {}) {
   const { s, e, minutes } = interval(data.start_at, data.end_at, { future });
+  await repo.lockDay(db, s.toISODate());
+  if (await repo.closedLedger(db, s.toISODate()))
+    throw fail(409, "This day is closed; reopen it before changing bookings");
+  if (await repo.closedDay(db, s.toISODate()))
+    throw fail(409, "Facility is closed on this date");
+  if (
+    await repo.classConflict(
+      db,
+      r.id,
+      s.weekday % 7,
+      s.toFormat("HH:mm:ss"),
+      e.toFormat("HH:mm:ss"),
+    )
+  )
+    throw fail(
+      409,
+      "Selected slot is reserved for a class",
+      "BOOKING_CONFLICT",
+    );
   if (!r.is_active || !r.sport_active)
     throw fail(422, "Resource is inactive", "RESOURCE_INACTIVE");
-  if (data.participants > r.capacity)
+  if (r.durations?.length && !r.durations.includes(minutes))
+    throw fail(422, "Booking duration is not supported for this sport");
+  if (data.participants > (r.max_people || r.capacity))
     throw fail(409, "Resource capacity exceeded", "BOOKING_CONFLICT");
   const hours = await repo.hours(db, r.id, s.weekday % 7);
   const time = (d) => d.toFormat("HH:mm:ss");
@@ -61,12 +84,7 @@ export async function check(db, r, data, exclude, { future = true } = {}) {
         r.capacity)
   )
     throw fail(409, "Selected slot is unavailable", "BOOKING_CONFLICT");
-  const amount = new Decimal(r.price_per_hour)
-    .times(minutes)
-    .div(60)
-    .times(r.pricing_model === "PARTICIPANT" ? data.participants : 1)
-    .toDecimalPlaces(2)
-    .toFixed(2);
+  const amount = bookingPrice(r, s, e, data.participants);
   if (new Decimal(amount).gt("9999999999.99"))
     throw fail(422, "Booking amount exceeds the supported maximum");
   return amount;
@@ -142,16 +160,18 @@ export async function locked(db, id, target) {
   await repo.expireResource(db, row.resource_id);
   return repo.lock(db, id);
 }
-export async function cancel(id, reason, actor) {
+export async function cancel(id, reason, actor, code = "other") {
   return transaction(async (db) => {
     const b = await locked(db, id);
+    if (await repo.closedLedger(db, local(b.start_at).toISODate()))
+      throw fail(409, "Reopen this day before editing bookings");
     if (b.status === "CANCELLED") return repo.detail(id, db);
     if (
       !["HELD", "CONFIRMED"].includes(b.status) ||
       new Date(b.end_at) <= new Date()
     )
       throw fail(422, "Booking cannot be cancelled in its current state");
-    const after = await repo.cancel(db, id, reason);
+    const after = await repo.cancel(db, id, reason, code);
     await repo.event(db, id, "CANCELLED", b, after, actor);
     return repo.detail(id, db);
   });
@@ -164,6 +184,8 @@ export async function reschedule(id, data, actor) {
       new Date(b.start_at) <= new Date()
     )
       throw fail(422, "Booking cannot be rescheduled in its current state");
+    if (await repo.closedLedger(db, local(b.start_at).toISODate()))
+      throw fail(409, "Reopen this day before editing bookings");
     if (await repo.pendingOnline(db, id))
       throw fail(
         409,
@@ -192,6 +214,8 @@ export async function reschedule(id, data, actor) {
 export async function update(id, data, actor) {
   return transaction(async (db) => {
     const b = await locked(db, id);
+    if (await repo.closedLedger(db, local(b.start_at).toISODate()))
+      throw fail(409, "Reopen this day before editing bookings");
     if (!["CONFIRMED", "HELD"].includes(b.status))
       throw fail(422, "Booking is not editable");
     const after = await repo.update(db, id, data.notes);

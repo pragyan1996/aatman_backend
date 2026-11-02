@@ -32,6 +32,7 @@ export const cancel = async (req, res) =>
       req.input.params.id,
       req.input.body.reason,
       req.user.id,
+      req.input.body.reason_code,
     ),
   );
 export const reschedule = async (req, res) =>

@@ -51,3 +51,16 @@ Local development uses an explicitly identified mock provider and signed simulat
 Full refunds are supported; partial refunds require manual reconciliation. Late captures do not resurrect expired/cancelled reservations: they generate audit events requiring a provider refund. Provider refunds are initiated through the merchant dashboard, then reconciled by signed webhooks. Provider/network failures can leave orphan orders and need reconciliation. Same-day operating hours are supported; overnight shifts are outside this version. The API does not automatically transition elapsed confirmed reservations to COMPLETED.
 
 Set exact CORS_ORIGINS, protect database credentials, terminate HTTPS at deployment infrastructure, and configure backups. Global and login rate limits are per process. Multi-instance deployments need a shared rate-limit store and an explicitly configured proxy policy. Production logs exclude payloads and secrets. Run migrations before starting the server.
+
+## Admin integration additions
+
+The [admin integration guide](docs/admin-integration.md) documents the completed non-payment APIs from the status report: memberships/plans, day close/reopen, dashboard/revenue CSV, desk class timetable, settings/closed dates, gallery, staff password/session/permission controls, customer verification, PDF receipts and SMS delivery endpoints. It also covers the added booking/customer fields, sport codes, price bands and duration/capacity rules.
+
+Turf A and two Pickleball courts can be added to an existing database without admin seed credentials:
+
+```sh
+npm run db:migrate
+npm run db:seed:sports
+```
+
+Example rates are configurable before first seed; existing operator prices/hours are preserved. Configure MSG91 OTP/flow templates and PUBLIC_API_URL to enable real SMS delivery. New membership payment collection, payment links and partial-refund execution are deferred. Previously issued JWTs must log in again after deploying session-version controls.

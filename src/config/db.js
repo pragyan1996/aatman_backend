@@ -1,5 +1,7 @@
 import "dotenv/config";
-import { Pool } from "pg";
+import { Pool, types } from "pg";
+// DATE is a calendar date, not a midnight instant in the server timezone.
+types.setTypeParser(1082, (value) => value);
 const pool = new Pool({
   ...(process.env.DATABASE_URL
     ? { connectionString: process.env.DATABASE_URL }

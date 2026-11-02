@@ -31,6 +31,7 @@ r.patch(
   validate(
     Joi.object({
       reason: Joi.string().trim().min(1).max(2000).required(),
+      reason_code: v.reasonCode.default("other"),
     }).required(),
   ),
   c.cancel,

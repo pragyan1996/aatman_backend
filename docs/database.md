@@ -27,3 +27,9 @@ UTC instants are sent as ISO timestamps with Z or explicit offsets. Date filters
 `npm run db:seed` creates four sports, six resources and an initial ADMIN from environment configuration. It does not reset existing accounts, passwords, prices or hours. `SEED_DEMO=true` adds three idempotent sample bookings (paid, partial, online hold) on the next facility day. The online demo hold expires normally. Repeated demo seeds replay the original reservations rather than creating new ones. Pool/gym seed capacities are configurable and use participant pricing. Production seed should normally use SEED_DEMO=false.
 
 Legacy tables in `public` are untouched by these migrations. `npm run db:setup` is the separate original legacy setup command. Back up existing databases before applying any migration. Automated integration tests reset only `facility` in an explicitly selected database whose name ends in `_test`; never reuse that database for real data.
+
+## Admin app extension migrations
+
+002 adds sport codes/duration/people rules, resource price bands, customer gender and verified-phone state, cancellation reason codes, NO_SHOW and richer resource/booking views. 003 adds staff session versions/phone/tab permissions, settings, closed dates, day closings and close events, membership plans/memberships/events, weekly timetable, gallery bytes, notification attempt metadata and reset challenges. 004 adds customer phone verification challenges. Migrations are additive and leave original payment execution unchanged. PostgreSQL DATE values are returned as YYYY-MM-DD calendar strings to avoid server-timezone shifts.
+
+The full seed now creates six sports and nine resources. `npm run db:seed:sports` independently adds only Turf/Pickleball and their operating hours, without requiring initial-admin credentials. See [admin-integration.md](admin-integration.md) for contracts and operational details.

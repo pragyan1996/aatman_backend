@@ -1,5 +1,5 @@
 import { Joi, text } from "../common.js";
-const password = Joi.string().custom((value, helpers) =>
+export const password = Joi.string().custom((value, helpers) =>
   Buffer.byteLength(value, "utf8") <= 72 ? value : helpers.error("any.invalid"),
 );
 export const login = Joi.object({

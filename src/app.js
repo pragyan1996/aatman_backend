@@ -12,6 +12,11 @@ import { webhook } from "./modules/payments/payment.controller.js";
 import { ok, pool } from "./modules/common.js";
 import logger from "./utils/logger.js";
 import { notFound, errorHandler } from "./middlewares/error.middleware.js";
+import operations from "./modules/operations/operations.routes.js";
+import memberships from "./modules/memberships/membership.routes.js";
+import notifications, {
+  publicRoutes,
+} from "./modules/notifications/notifications.routes.js";
 const app = express();
 app.disable("x-powered-by");
 app.use(helmet());
@@ -58,7 +63,9 @@ app.post(
   express.raw({ type: "application/json", limit: "128kb" }),
   webhook,
 );
+app.use("/api/v1/gallery", express.json({ limit: "8mb" }));
 app.use(express.json({ limit: "32kb" }));
+app.use("/api/v1", publicRoutes);
 app.get("/api/v1/health", async (req, res) => {
   await pool.query("SELECT 1");
   ok(res, { status: "ok" });
@@ -77,6 +84,9 @@ app.use("/api/v1", facility);
 app.use("/api/v1/bookings", bookings);
 app.use("/api/v1", availability);
 app.use("/api/v1", payments);
+app.use("/api/v1/memberships", memberships);
+app.use("/api/v1", operations);
+app.use("/api/v1", notifications);
 app.use(notFound);
 app.use(errorHandler);
 export default app;

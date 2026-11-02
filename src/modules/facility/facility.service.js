@@ -2,10 +2,18 @@ import { transaction, fail } from "../common.js";
 import * as repo from "./facility.repository.js";
 import { env } from "../../config/env.js";
 export { get, list } from "./facility.repository.js";
+import { validateBands } from "../../utils/booking-price.js";
+function validateConfig(data) {
+  if (data.bands) validateBands(data.bands);
+  if (data.durations?.some((d) => d % env.slotMinutes !== 0))
+    throw fail(422, "Durations must be multiples of the slot interval");
+}
 export async function create(table, data) {
+  validateConfig(data);
   return repo.create(table, data);
 }
 export async function update(table, id, data) {
+  validateConfig(data);
   return transaction(async (db) => {
     if (table === "resources") {
       await repo.lockResource(db, id);
@@ -29,6 +37,10 @@ export async function update(table, id, data) {
             "RESOURCE_IN_USE",
           );
       }
+    }
+    if (table === "customers" && data.phone !== undefined) {
+      const current = await repo.get(table, id, db);
+      if (current.phone !== data.phone) await repo.unverifyPhone(db, id);
     }
     return repo.update(table, id, data, db);
   });

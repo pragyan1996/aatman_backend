@@ -10,7 +10,7 @@ export const lock = (db, id) =>
 export const lockResource = (db, id) =>
   one(
     db,
-    `SELECT r.*,s.is_active AS sport_active FROM facility.resources r JOIN facility.sports s ON s.id=r.sport_id WHERE r.id=$1 FOR UPDATE OF r`,
+    `SELECT r.*,s.is_active AS sport_active,s.durations,LEAST(r.capacity,COALESCE(s.max_people,r.capacity)) AS max_people FROM facility.resources r JOIN facility.sports s ON s.id=r.sport_id WHERE r.id=$1 FOR UPDATE OF r`,
     [id],
   ).then(required);
 export const event = (db, id, type, before, after, actor) =>
@@ -48,7 +48,7 @@ export const blocked = (db, id, start, end) =>
 export const events = async (id) =>
   (
     await pool.query(
-      "SELECT * FROM facility.booking_events WHERE booking_id=$1 ORDER BY id",
+      "SELECT e.*,u.name AS performed_by_name,u.role AS performed_by_role FROM facility.booking_events e LEFT JOIN facility.users u ON u.id=e.performed_by WHERE booking_id=$1 ORDER BY e.id",
       [id],
     )
   ).rows;
@@ -98,11 +98,11 @@ export const resourceOf = (db, id) =>
   one(db, "SELECT resource_id FROM facility.bookings WHERE id=$1", [id]).then(
     required,
   );
-export const cancel = (db, id, reason) =>
+export const cancel = (db, id, reason, code) =>
   one(
     db,
-    "UPDATE facility.bookings SET status='CANCELLED',cancelled_at=now(),cancellation_reason=$2,updated_at=now() WHERE id=$1 RETURNING *",
-    [id, reason],
+    "UPDATE facility.bookings SET status='CANCELLED',cancelled_at=now(),cancellation_reason=$2,reason_code=$3,updated_at=now() WHERE id=$1 RETURNING *",
+    [id, reason, code],
   );
 export const reschedule = (db, id, r, data, amount) =>
   one(
@@ -130,3 +130,23 @@ export const pendingOnline = (db, id) =>
     "SELECT id FROM facility.payments WHERE booking_id=$1 AND method='ONLINE' AND status='PENDING' LIMIT 1",
     [id],
   );
+
+export const closedDay = (db, date) =>
+  one(db, "SELECT id FROM facility.closed_days WHERE date=$1", [date]);
+export const closedLedger = (db, date) =>
+  one(
+    db,
+    "SELECT id FROM facility.day_closings WHERE date=$1 AND status='CLOSED'",
+    [date],
+  );
+export const classConflict = (db, id, weekday, start, end) =>
+  one(
+    db,
+    "SELECT id FROM facility.timetable WHERE resource_id=$1 AND is_active AND day_of_week=$2 AND start_time<$4::time AND end_time>$3::time LIMIT 1",
+    [id, weekday, start, end],
+  );
+
+export const lockDay = (db, date) =>
+  db.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [
+    "facility-day:" + date,
+  ]);

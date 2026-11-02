@@ -48,6 +48,7 @@ export async function list(q) {
       start_at: "start_at",
       created_at: "created_at",
       total_amount: "total_amount",
+      customer_name: "customer_name",
     }[q.sort] || "start_at";
   const { rows } = await pool.query(
     `SELECT * FROM facility.booking_details ${filter} ORDER BY ${sort} ${q.sort_order === "desc" ? "DESC" : "ASC"},id LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
@@ -72,6 +73,7 @@ export async function summary(date) {
  count(*) FILTER(WHERE start_at>=$1 AND start_at<$2 AND status='CONFIRMED' AND payment_status='PAID')::int paid,
  count(*) FILTER(WHERE start_at>=$1 AND start_at<$2 AND status='CONFIRMED' AND outstanding_amount>0 AND payment_collection_type='DESK')::int collect_at_desk,
  count(*) FILTER(WHERE start_at>=$1 AND start_at<$2 AND outstanding_amount>0 AND payment_collection_type='ONLINE' AND (status='CONFIRMED' OR (status='HELD' AND hold_expires_at>now())))::int payment_pending_online,
+ COALESCE(sum(outstanding_amount) FILTER(WHERE start_at>=$1 AND start_at<$2 AND status='CONFIRMED' AND outstanding_amount>0 AND payment_collection_type='DESK'),0)::numeric(12,2) collect_at_desk_amount,
  count(*) FILTER(WHERE start_at>now() AND (status='CONFIRMED' OR (status='HELD' AND hold_expires_at>now())))::int upcoming_bookings
  FROM facility.booking_details`,
     [s, e],
