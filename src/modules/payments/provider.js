@@ -80,6 +80,7 @@ export function parseEvent(raw, headers) {
     reference: entity.id,
     orderId: payment?.order_id,
     paymentId: refund?.payment_id,
+    method: payment?.method,
     amount: entity.amount,
   };
 }

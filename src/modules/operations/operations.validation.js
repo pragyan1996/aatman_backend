@@ -15,6 +15,16 @@ export const settings = Joi.object({
     refund_percent: Joi.number().min(0).max(100).required(),
     cutoff_hours: Joi.number().min(0).max(8760).required(),
   }),
+  booking_terms_version: text,
+  consent_version: text,
+  opening_hours: Joi.object({
+    open: Joi.string()
+      .pattern(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .required(),
+    close: Joi.string()
+      .pattern(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .required(),
+  }),
   desk_phone: phone.allow(null),
   reminders: Joi.object({
     enabled: Joi.boolean().required(),
@@ -56,12 +66,26 @@ export const timetable = Joi.object({
     .required(),
 }).required();
 export const gallery = Joi.object({
+  caption: text.allow(""),
+  sort_order: Joi.number().integer(),
+  is_published: Joi.boolean(),
   title: text.required(),
   content_type: Joi.string()
     .valid("image/png", "image/jpeg", "image/webp")
     .required(),
   data_base64: Joi.string()
     .max(6990508)
-    .pattern(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/)
+    .custom((value, helpers) =>
+      value.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value)
+        ? value
+        : helpers.error("any.invalid"),
+    )
     .required(),
 }).required();
+export const galleryUpdate = Joi.object({
+  caption: text.allow(""),
+  sort_order: Joi.number().integer(),
+  is_published: Joi.boolean(),
+})
+  .min(1)
+  .required();

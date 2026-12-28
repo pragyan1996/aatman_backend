@@ -2,7 +2,7 @@ import { pool } from "../common.js";
 export async function snapshot(q, start, end, weekday) {
   return Promise.all([
     pool.query(
-      "SELECT r.* FROM facility.resource_details r WHERE r.is_active AND r.sport_active AND ($1::bigint IS NULL OR r.sport_id=$1) AND ($2::bigint IS NULL OR r.id=$2)",
+      "SELECT r.*,base.public_code FROM facility.resource_details r JOIN facility.resources base USING(id) WHERE r.is_active AND r.sport_active AND ($1::bigint IS NULL OR r.sport_id=$1) AND ($2::bigint IS NULL OR r.id=$2)",
       [q.sport_id, q.resource_id],
     ),
     pool.query(

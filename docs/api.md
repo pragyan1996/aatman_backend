@@ -64,7 +64,7 @@ Summary data: `{date,total_bookings,paid,collect_at_desk,payment_pending_online,
 | GET /availability | date required; sport_id/resource_id optional, duration_minutes default 60, participants default 1 |
 | GET /schedule | date required; sport_id/resource_id optional |
 
-STAFF only. Availability returns `{date,timezone,resources:[{resource,slots:[{start_at,end_at,remaining_capacity,available}]}]}`. Only active resources/sports appear; past slots are unavailable. Duration must be a multiple of the configured interval. Schedule returns `{date,timezone,resources:[{resource,bookings:[]}]} ` including confirmed, completed and unexpired held bookings that overlap the facility day.
+With staff credentials, availability returns `{date,timezone,resources:[{resource,slots:[{start_at,end_at,remaining_capacity,available}]}]}`. Only active resources/sports appear; past slots are unavailable. Duration must be a multiple of the configured interval. Schedule returns `{date,timezone,resources:[{resource,bookings:[]}]} ` including confirmed, completed and unexpired held bookings that overlap the facility day.
 
 ## Payments
 
@@ -121,4 +121,4 @@ GET /health checks PostgreSQL connectivity and returns `{status:"ok"}` in the st
 
 ## Admin integration extension
 
-See [admin-integration.md](admin-integration.md) for the added fields, Turf/Pickleball data, membership management, day close, dashboard/revenue CSV, settings/closures, weekly classes, gallery, staff controls, phone verification, PDF documents and provider-backed SMS APIs. The extension also defines REFUNDED/PARTIALLY_REFUNDED response categories, NO_SHOW, sport codes, duration/people limits and backend price bands. Existing partial-refund execution and new membership payment integration remain deferred.
+See [admin-integration.md](admin-integration.md) for the added fields, Turf/Pickleball data, membership management, day close, dashboard/revenue CSV, settings/closures, weekly classes, gallery, staff controls, phone verification, PDF documents and provider-backed SMS APIs. The extension also defines REFUNDED/PARTIALLY_REFUNDED response categories, NO_SHOW, sport codes, duration/people limits and backend price bands. See [Quick Booking](quick-booking-integration.md) for public availability, customer sessions, admissions and membership payments. Partial refunds remain deferred.

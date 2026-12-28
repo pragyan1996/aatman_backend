@@ -1,5 +1,5 @@
 import { pool, one, required } from "../common.js";
-const details = `SELECT m.*,c.full_name AS customer_name,c.phone,c.email,c.gender,p.name AS plan_name,CASE WHEN m.status='CANCELLED' THEN 'CANCELLED' WHEN m.start_date>($1 AT TIME ZONE $2)::date THEN 'UPCOMING' WHEN m.end_date<($1 AT TIME ZONE $2)::date THEN 'EXPIRED' ELSE 'ACTIVE' END AS effective_status FROM facility.memberships m JOIN facility.customers c ON c.id=m.customer_id JOIN facility.membership_plans p ON p.id=m.plan_id`;
+const details = `SELECT m.*,c.full_name AS customer_name,c.phone,c.email,c.gender,p.name AS plan_name,CASE WHEN m.status<>'ACTIVE' THEN m.status WHEN m.start_date>($1 AT TIME ZONE $2)::date THEN 'UPCOMING' WHEN m.end_date<($1 AT TIME ZONE $2)::date THEN 'EXPIRED' ELSE 'ACTIVE' END AS effective_status FROM facility.memberships m JOIN facility.customers c ON c.id=m.customer_id JOIN facility.membership_plans p ON p.id=m.plan_id`;
 export const plans = async () =>
   (await pool.query("SELECT * FROM facility.membership_plans ORDER BY id"))
     .rows;
@@ -10,7 +10,7 @@ export const plan = (id, db = pool) =>
 export const createPlan = (data) =>
   one(
     pool,
-    "INSERT INTO facility.membership_plans(name,sport_id,duration_days,price,description,is_active) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",
+    "INSERT INTO facility.membership_plans(name,sport_id,duration_days,price,description,is_active,duration_months) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
     [
       data.name,
       data.sport_id,
@@ -18,6 +18,7 @@ export const createPlan = (data) =>
       data.price,
       data.description,
       data.is_active,
+      data.duration_months,
     ],
   );
 export const updatePlan = (id, data) => {

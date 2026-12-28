@@ -1,3 +1,4 @@
+import { membershipEvent } from "../quick/money.js";
 import Decimal from "decimal.js";
 import { env } from "../../config/env.js";
 import { transaction, required, fail } from "../common.js";
@@ -90,7 +91,12 @@ export async function webhook(raw, headers) {
   return transaction(async (db) => {
     await repo.advisoryLock(db, e.id);
     if (await repo.delivered(db, e.id)) return { duplicate: true };
-    const peek = required(await repo.lookupEvent(db, e, env.provider));
+    const peek = await repo.lookupEvent(db, e, env.provider);
+    if (!peek) {
+      const result = await membershipEvent(db, e);
+      await repo.markDelivered(db, e.id);
+      return result;
+    }
     const b = await locked(db, peek.booking_id);
     const p = required(await repo.lock(db, peek.id));
     if (!new Decimal(p.amount).times(100).eq(e.amount))
@@ -112,6 +118,11 @@ export async function webhook(raw, headers) {
             "Captured payment exceeds outstanding balance; reconcile with provider",
           );
         await repo.capture(db, p.id, e.reference);
+        if (e.method)
+          await db.query(
+            "UPDATE facility.payments SET gateway_method=$2 WHERE id=$1",
+            [p.id, e.method],
+          );
         if (b.status === "HELD") await repo.confirmBooking(db, b.id);
         await event(
           db,

@@ -129,7 +129,7 @@ export const futureClassConflict = (db, c, zone) =>
 export const gallery = async () =>
   (
     await pool.query(
-      "SELECT id,title,content_type,octet_length(image_data) AS size_bytes,created_at FROM facility.gallery ORDER BY id DESC",
+      "SELECT id,title,caption,sort_order,is_published,content_type,octet_length(image_data) AS size_bytes,created_at FROM facility.gallery ORDER BY id DESC",
     )
   ).rows;
 export const image = (id) =>
@@ -137,8 +137,16 @@ export const image = (id) =>
 export const upload = (data, actor, bytes) =>
   one(
     pool,
-    "INSERT INTO facility.gallery(title,content_type,image_data,created_by) VALUES($1,$2,$3,$4) RETURNING id,title,content_type,created_at",
-    [data.title, data.content_type, bytes, actor],
+    "INSERT INTO facility.gallery(title,content_type,image_data,created_by,caption,sort_order,is_published) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,title,content_type,created_at",
+    [
+      data.title,
+      data.content_type,
+      bytes,
+      actor,
+      data.caption,
+      data.sort_order ?? 0,
+      data.is_published ?? true,
+    ],
   );
 export const deleteImage = (id) =>
   one(pool, "DELETE FROM facility.gallery WHERE id=$1 RETURNING id", [id]).then(
@@ -152,3 +160,9 @@ export const dayCollections = async (db, s, e) =>
       [s, e],
     )
   ).rows;
+export const updateGallery = (id, data) =>
+  one(
+    pool,
+    "UPDATE facility.gallery SET caption=coalesce($2,caption),sort_order=coalesce($3,sort_order),is_published=coalesce($4,is_published) WHERE id=$1 RETURNING id,caption,sort_order,is_published",
+    [id, data.caption, data.sort_order, data.is_published],
+  ).then(required);

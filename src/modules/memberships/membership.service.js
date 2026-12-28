@@ -45,6 +45,12 @@ export async function update(id, data, actor) {
     await repo.lockCustomer(db, peek.customer_id);
     const before = await repo.lock(db, id);
     const { reason, ...changes } = data;
+    if (
+      before.admission &&
+      changes.status === "ACTIVE" &&
+      before.status !== "ACTIVE"
+    )
+      throw fail(409, "Payment required for activation");
     const start = changes.start_date || String(before.start_date).slice(0, 10),
       end = changes.end_date || String(before.end_date).slice(0, 10);
     dayBounds(start);

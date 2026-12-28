@@ -89,3 +89,5 @@ export async function image(req, res) {
     .type(r.content_type)
     .send(r.image_data);
 }
+export const updateGallery = async (req, res) =>
+  ok(res, await s.updateGallery(req.input.params.id, req.input.body));

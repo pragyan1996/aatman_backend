@@ -40,7 +40,13 @@ export async function update(table, id, data) {
     }
     if (table === "customers" && data.phone !== undefined) {
       const current = await repo.get(table, id, db);
-      if (current.phone !== data.phone) await repo.unverifyPhone(db, id);
+      if (current.phone !== data.phone) {
+        await repo.unverifyPhone(db, id);
+        await db.query(
+          "UPDATE facility.customer_sessions SET revoked_at=now() WHERE customer_id=$1 AND revoked_at IS NULL",
+          [id],
+        );
+      }
     }
     return repo.update(table, id, data, db);
   });

@@ -1,3 +1,4 @@
+import { quickTests } from "./quick-booking.js";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import request from "supertest";
 import { createHmac, randomUUID } from "node:crypto";
@@ -1250,4 +1251,5 @@ describe.skipIf(!url)("isolated PostgreSQL API", () => {
         else process.env[key] = value;
     }
   });
+  quickTests({ app, pool, signed, captured, staff: () => admin });
 });

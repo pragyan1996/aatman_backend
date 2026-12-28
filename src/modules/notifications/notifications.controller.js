@@ -49,7 +49,7 @@ export async function render(kind, id, res) {
     pdf
       .moveDown()
       .text(
-        "Membership confirmation only. Payment collection is not integrated.",
+        "Membership form. Please refer to the payment receipt for proof of payment.",
       );
   pdf.end();
 }

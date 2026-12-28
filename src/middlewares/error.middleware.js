@@ -1,12 +1,10 @@
 import logger from "../utils/logger.js";
 export const notFound = (req, res) =>
-  res
-    .status(404)
-    .json({
-      success: false,
-      message: "Route not found",
-      error: { code: "NOT_FOUND" },
-    });
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+    error: { code: "NOT_FOUND" },
+  });
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
   if (error.type === "entity.parse.failed")
@@ -31,11 +29,12 @@ export function errorHandler(error, req, res, next) {
     { request_id: req.id, code, status },
     "request failed",
   );
-  res
-    .status(status)
-    .json({
-      success: false,
-      message: status >= 500 ? "Internal server error" : message,
-      error: { code: status >= 500 ? "INTERNAL_ERROR" : code },
-    });
+  res.status(status).json({
+    success: false,
+    message: status >= 500 ? "Internal server error" : message,
+    error: {
+      ...error.quickDetails,
+      code: status >= 500 ? "INTERNAL_ERROR" : code,
+    },
+  });
 }

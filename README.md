@@ -34,7 +34,7 @@ The Vitest/Supertest suite exercises login/roles/logout, customer normalization,
 
 ## API and design
 
-All staff APIs use `/api/v1` with standard success/error envelopes. JWT Bearer access lasts eight hours; logout revokes its JTI. ADMIN configures sports/resources/hours/maintenance and staff; STAFF operates customers/bookings/payments. ONLINE is a booking source, not a public customer login system.
+All staff APIs use `/api/v1` with standard success/error envelopes. JWT Bearer access lasts eight hours; logout revokes its JTI. ADMIN configures sports/resources/hours/maintenance and staff; STAFF operates customers/bookings/payments. [Quick Booking](docs/quick-booking-integration.md) uses separate customer OTP sessions and supports online bookings and paid memberships.
 
 - [API reference and cURL examples](docs/api.md)
 - [Database tables and migration rules](docs/database.md)
@@ -63,4 +63,4 @@ npm run db:migrate
 npm run db:seed:sports
 ```
 
-Example rates are configurable before first seed; existing operator prices/hours are preserved. Configure MSG91 OTP/flow templates and PUBLIC_API_URL to enable real SMS delivery. New membership payment collection, payment links and partial-refund execution are deferred. Previously issued JWTs must log in again after deploying session-version controls.
+Example rates are configurable before first seed; existing operator prices/hours are preserved. Configure MSG91 OTP/flow templates and PUBLIC_API_URL to enable real SMS delivery. See the [Quick Booking test report](docs/quick-booking-test-report.md) for payment coverage. Partial refunds remain deferred. Previously issued JWTs must log in again after deploying session-version controls.

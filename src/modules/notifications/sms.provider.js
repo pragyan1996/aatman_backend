@@ -1,7 +1,7 @@
 import { fail } from "../common.js";
 export default {
-  async send(phone, variables) {
-    if (!process.env.MSG91_AUTH_KEY || !process.env.MSG91_FLOW_TEMPLATE_ID)
+  async send(phone, variables, template = process.env.MSG91_FLOW_TEMPLATE_ID) {
+    if (!process.env.MSG91_AUTH_KEY || !template)
       throw fail(
         503,
         "Transactional SMS is not configured",
@@ -16,7 +16,7 @@ export default {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          template_id: process.env.MSG91_FLOW_TEMPLATE_ID,
+          template_id: template,
           short_url: "0",
           recipients: [{ mobiles: phone.replace(/^\+/, ""), ...variables }],
         }),

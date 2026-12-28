@@ -1,3 +1,4 @@
+import quick from "./modules/quick/routes.js";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -36,7 +37,7 @@ app.use((req, res, next) => {
       {
         request_id: req.id,
         method: req.method,
-        path: req.path,
+        path: req.path.replace(/\/pay\/[^/]+/g, "/pay/[redacted]"),
         status: res.statusCode,
         duration_ms: Date.now() - start,
       },
@@ -64,7 +65,9 @@ app.post(
   webhook,
 );
 app.use("/api/v1/gallery", express.json({ limit: "8mb" }));
+app.use("/api/v1/memberships/:id/photo", express.json({ limit: "8mb" }));
 app.use(express.json({ limit: "32kb" }));
+app.use("/api/v1", quick);
 app.use("/api/v1", publicRoutes);
 app.get("/api/v1/health", async (req, res) => {
   await pool.query("SELECT 1");

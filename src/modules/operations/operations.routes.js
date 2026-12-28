@@ -35,5 +35,12 @@ r.post(
   validate(v.gallery),
   c.upload,
 );
+r.patch(
+  "/gallery/:id",
+  admin,
+  params,
+  validate(v.galleryUpdate),
+  c.updateGallery,
+);
 r.delete("/gallery/:id", admin, params, c.deleteImage);
 export default r;

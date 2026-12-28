@@ -1,3 +1,4 @@
+import { drain } from "./src/modules/quick/delivery.js";
 import "dotenv/config";
 import app from "./src/app.js";
 import pool from "./src/config/db.js";
@@ -20,6 +21,8 @@ const timer = setInterval(
   30000,
 );
 timer.unref();
+const deliveryTimer = setInterval(drain, 5000);
+deliveryTimer.unref();
 server.on("error", () => {
   logger.error("Server failed");
   process.exitCode = 1;
@@ -29,6 +32,7 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   clearInterval(timer);
+  clearInterval(deliveryTimer);
   const deadline = setTimeout(() => process.exit(1), 10000);
   deadline.unref();
   server.close(async () => {

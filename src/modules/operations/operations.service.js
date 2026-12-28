@@ -224,7 +224,7 @@ export async function classes(q) {
 export const gallery = repo.gallery;
 export const image = repo.image;
 export const deleteImage = repo.deleteImage;
-export async function upload(data, actor) {
+export function imageBytes(data) {
   const bytes = Buffer.from(data.data_base64, "base64");
   if (!bytes.length || bytes.length > 5242880)
     throw fail(400, "Image must be between 1 byte and 5 MB");
@@ -236,5 +236,9 @@ export async function upload(data, actor) {
         : bytes.toString("ascii", 0, 4) === "RIFF" &&
           bytes.toString("ascii", 8, 12) === "WEBP";
   if (!valid) throw fail(400, "Image content does not match its declared type");
-  return repo.upload(data, actor, bytes);
+  return bytes;
 }
+export async function upload(data, actor) {
+  return repo.upload(data, actor, imageBytes(data));
+}
+export const updateGallery = repo.updateGallery;

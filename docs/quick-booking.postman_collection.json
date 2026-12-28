@@ -1,0 +1,783 @@
+{
+  "info": {
+    "name": "Atmann Quick Booking v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3002/api/v1"
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "phone",
+      "value": ""
+    },
+    {
+      "key": "playerPhone",
+      "value": ""
+    },
+    {
+      "key": "otp",
+      "value": ""
+    },
+    {
+      "key": "sport",
+      "value": "badminton"
+    },
+    {
+      "key": "date",
+      "value": ""
+    },
+    {
+      "key": "renewDate",
+      "value": ""
+    },
+    {
+      "key": "facility",
+      "value": "badminton-court-1"
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "termsVersion",
+      "value": "2026-10"
+    },
+    {
+      "key": "consentVersion",
+      "value": "2026-12"
+    },
+    {
+      "key": "galleryId",
+      "value": "1"
+    },
+    {
+      "key": "membershipId",
+      "value": ""
+    },
+    {
+      "key": "membershipCode",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": "1"
+    },
+    {
+      "key": "paymentCode",
+      "value": ""
+    },
+    {
+      "key": "receiptToken",
+      "value": ""
+    },
+    {
+      "key": "photoBase64",
+      "value": ""
+    },
+    {
+      "key": "mockSignature",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sports",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sports",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Availability",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/availability?sportId={{sport}}&date={{date}}&durationMinutes=60&people=1",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Site info",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/site-info",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('termsVersion',d.bookingTermsVersion);",
+              "pm.collectionVariables.set('consentVersion',d.consentVersion);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gallery",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/gallery",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Image",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/gallery/{{galleryId}}/image",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Send OTP",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/send-otp",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Asha Test\",\n  \"phone\": \"{{phone}}\",\n  \"gender\": \"female\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "Verify OTP",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/verify-otp",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Asha Test\",\n  \"phone\": \"{{phone}}\",\n  \"gender\": \"female\",\n  \"code\": \"{{otp}}\",\n  \"smsConsent\": true\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('customerToken',d.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hold",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/bookings/hold",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sportId\": \"{{sport}}\",\n  \"facilityId\": \"{{facility}}\",\n  \"date\": \"{{date}}\",\n  \"slotId\": \"{{facility}}-{{date}}-18\",\n  \"startHour\": 18,\n  \"durationMinutes\": 60,\n  \"people\": 1,\n  \"displayedPrice\": 400\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('bookingId',d.bookingId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accept terms",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/bookings/{{bookingId}}/accept-terms",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": \"{{termsVersion}}\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "Create order",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/payments/create-order",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingId\": \"{{bookingId}}\",\n  \"method\": \"upi\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('orderId',d.orderId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My bookings",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/bookings/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Booking",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/bookings/{{bookingId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Booking receipt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/bookings/{{bookingId}}/receipt",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Plans",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/membership-plans",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Join",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sport\": \"{{sport}}\",\n  \"planMonths\": 3,\n  \"startDate\": \"{{date}}\",\n  \"price\": 450000,\n  \"member\": {\n    \"firstName\": \"Aarav\",\n    \"middleName\": \"\",\n    \"lastName\": \"Test\",\n    \"phone\": \"{{playerPhone}}\",\n    \"email\": \"\",\n    \"dateOfBirth\": \"2015-06-01\",\n    \"gender\": \"male\",\n    \"address\": {\n      \"line\": \"12 Test Street\",\n      \"city\": \"Solapur\",\n      \"pin\": \"413001\",\n      \"state\": \"Maharashtra\"\n    },\n    \"idType\": \"aadhaar\",\n    \"idLast4\": \"1234\",\n    \"bloodGroup\": \"B+\",\n    \"school\": \"\"\n  },\n  \"guardian\": {\n    \"name\": \"Asha Test\",\n    \"relation\": \"mother\",\n    \"phone\": \"{{phone}}\",\n    \"email\": \"\"\n  },\n  \"emergency\": {\n    \"sameAsGuardian\": true\n  },\n  \"pickup\": \"Asha Test\",\n  \"training\": {\n    \"membershipType\": \"coaching\",\n    \"level\": \"beginner\",\n    \"bestTime\": \"evening\",\n    \"experience\": \"under1\",\n    \"otherSports\": \"\"\n  },\n  \"medical\": {\n    \"conditions\": [\n      \"None\"\n    ],\n    \"note\": \"\",\n    \"consent\": true,\n    \"details\": {\n      \"heightCm\": \"\",\n      \"weightKg\": \"\",\n      \"injuries\": \"\",\n      \"allergies\": \"\",\n      \"medicines\": \"\",\n      \"doctor\": \"\"\n    }\n  },\n  \"consents\": {\n    \"version\": \"{{consentVersion}}\",\n    \"agreed\": [\n      \"rules\",\n      \"declaration\",\n      \"medicalHelp\",\n      \"parent\"\n    ]\n  },\n  \"photoConsent\": false\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('orderId',d.orderId);",
+              "pm.collectionVariables.set('membershipId',d.membershipId);",
+              "pm.collectionVariables.set('membershipCode',d.code);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload player photo",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships/{{membershipId}}/photo",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content_type\": \"image/jpeg\",\n  \"data_base64\": \"{{photoBase64}}\"\n}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "My memberships",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/memberships/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Membership result",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/memberships/by-code/{{membershipCode}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Renew",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships/{{membershipId}}/renew",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"planMonths\": 3,\n  \"startDate\": \"{{renewDate}}\",\n  \"price\": 450000,\n  \"termsAccepted\": true\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('orderId',d.orderId);",
+              "pm.collectionVariables.set('membershipId',d.membershipId);",
+              "pm.collectionVariables.set('membershipCode',d.code);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff admission",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sport\": \"{{sport}}\",\n  \"planMonths\": 3,\n  \"startDate\": \"{{date}}\",\n  \"price\": 450000,\n  \"member\": {\n    \"firstName\": \"Aarav\",\n    \"middleName\": \"\",\n    \"lastName\": \"Test\",\n    \"phone\": \"{{playerPhone}}\",\n    \"email\": \"\",\n    \"dateOfBirth\": \"2015-06-01\",\n    \"gender\": \"male\",\n    \"address\": {\n      \"line\": \"12 Test Street\",\n      \"city\": \"Solapur\",\n      \"pin\": \"413001\",\n      \"state\": \"Maharashtra\"\n    },\n    \"idType\": \"aadhaar\",\n    \"idLast4\": \"1234\",\n    \"bloodGroup\": \"B+\",\n    \"school\": \"\"\n  },\n  \"guardian\": {\n    \"name\": \"Asha Test\",\n    \"relation\": \"mother\",\n    \"phone\": \"{{phone}}\",\n    \"email\": \"\"\n  },\n  \"emergency\": {\n    \"sameAsGuardian\": true\n  },\n  \"pickup\": \"Asha Test\",\n  \"training\": {\n    \"membershipType\": \"coaching\",\n    \"level\": \"beginner\",\n    \"bestTime\": \"evening\",\n    \"experience\": \"under1\",\n    \"otherSports\": \"\"\n  },\n  \"medical\": {\n    \"conditions\": [\n      \"None\"\n    ],\n    \"note\": \"\",\n    \"consent\": true,\n    \"details\": {\n      \"heightCm\": \"\",\n      \"weightKg\": \"\",\n      \"injuries\": \"\",\n      \"allergies\": \"\",\n      \"medicines\": \"\",\n      \"doctor\": \"\"\n    }\n  },\n  \"consents\": {\n    \"version\": \"{{consentVersion}}\",\n    \"agreed\": [\n      \"rules\",\n      \"declaration\",\n      \"medicalHelp\",\n      \"parent\"\n    ]\n  },\n  \"photoConsent\": false,\n  \"customer_id\": \"{{customerId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('membershipId',d.id);",
+              "pm.collectionVariables.set('membershipCode',d.membership_code);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Desk payment",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships/{{membershipId}}/payments",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"CASH\",\n  \"amount\": 4500,\n  \"transaction_reference\": null\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue link",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/memberships/{{membershipId}}/payment-link",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 4500\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('paymentCode',d.url.split('/').pop());",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View link",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/pay/{{paymentCode}}",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Pay link",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/pay/{{paymentCode}}",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "{{requestKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"upi\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('requestKey', pm.variables.get('idempotencyKey') || pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code < 300) { const d=pm.response.json().data;",
+              "pm.collectionVariables.set('orderId',d.orderId);",
+              "pm.collectionVariables.set('membershipId',d.membershipId);",
+              "pm.collectionVariables.set('membershipCode',d.code);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff receipt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/memberships/{{membershipId}}/receipt",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ]
+      },
+      "event": []
+    },
+    {
+      "name": "Signed receipt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/receipts/{{membershipCode}}?token={{receiptToken}}",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/customer/logout",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{customerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "Gateway only | signed mock fixture",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/webhooks/payments",
+        "header": [
+          {
+            "key": "x-mock-signature",
+            "value": "{{mockSignature}}"
+          },
+          {
+            "key": "x-mock-event-id",
+            "value": "{{eventId}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"mock_pay_001\",\n        \"order_id\": \"{{orderId}}\",\n        \"amount\": 450000,\n        \"currency\": \"INR\",\n        \"method\": \"upi\"\n      }\n    }\n  }\n}"
+        }
+      },
+      "event": []
+    }
+  ]
+}
